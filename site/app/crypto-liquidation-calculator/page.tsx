@@ -7,9 +7,9 @@ import { faqs } from './faqs';
 
 export const metadata = buildMetadata({
   path: '/crypto-liquidation-calculator',
-  title: 'Crypto Liquidation Price Calculator (Long & Short, Any Leverage)',
+  title: 'Crypto Liquidation Price Calculator (Long & Short)',
   description:
-    'Free crypto liquidation price calculator. Enter entry, collateral, position size, leverage, and direction — get the exact liquidation price and distance-to-liquidation percentage.',
+    'See the price where your leveraged long or short gets liquidated. At 10x with 0.5% maintenance margin that is a 9.5% move; at 50x, just 1.5%. Free, no signup.',
   keywords: [
     'crypto liquidation calculator',
     'liquidation price calculator',
@@ -33,7 +33,6 @@ interface LiquidationResult {
 interface Inputs {
   entry_price: number;
   collateral: number;
-  position_size: number;
   leverage: number;
   direction: 'long' | 'short';
   maintenance_margin_rate: number;
@@ -43,12 +42,16 @@ interface Inputs {
 const DEFAULTS: Inputs = {
   entry_price: 50000,
   collateral: 1000,
-  position_size: 10000,
   leverage: 10,
   direction: 'long',
   maintenance_margin_rate: 0.005,
   funding_accumulated: 0,
 };
+
+// The endpoint derives the liquidation price from position_size and collateral
+// and only echoes `leverage` back. Asking for all three let the page show "20×"
+// next to a 10× liquidation price, so size is always computed from the other two.
+const positionSize = (i: Inputs) => i.collateral * i.leverage;
 
 function parseInputs(sp: Record<string, string | string[] | undefined>): Inputs {
   const num = (v: string | string[] | undefined, fallback: number) => {
@@ -64,7 +67,6 @@ function parseInputs(sp: Record<string, string | string[] | undefined>): Inputs 
   return {
     entry_price: num(sp.entry_price, DEFAULTS.entry_price),
     collateral: num(sp.collateral, DEFAULTS.collateral),
-    position_size: num(sp.position_size, DEFAULTS.position_size),
     leverage: num(sp.leverage, DEFAULTS.leverage),
     direction: dir(sp.direction, DEFAULTS.direction),
     maintenance_margin_rate: num(sp.maintenance_margin_rate, DEFAULTS.maintenance_margin_rate),
@@ -76,6 +78,7 @@ async function calc(inputs: Inputs): Promise<LiquidationResult | null> {
   try {
     return await callQuantOracle<LiquidationResult>('/v1/crypto/liquidation-price', {
       ...inputs,
+      position_size: positionSize(inputs),
     } as unknown as Record<string, unknown>);
   } catch {
     return null;
@@ -105,7 +108,7 @@ export default async function CryptoLiqPage({
     <CalculatorShell
       slug="crypto-liquidation-calculator"
       title="Crypto Liquidation Price Calculator"
-      subtitle="Calculate the exact price at which a leveraged crypto position gets force-closed. Supports longs and shorts, any leverage, and accumulated funding payments. Isolated-margin model."
+      subtitle="Find the price at which a leveraged crypto position gets force-closed. Works for longs and shorts, up to 125× leverage, and accounts for funding you have paid. Isolated-margin model."
       inputs={<InputsCard inputs={inputs} />}
       results={result ? <ResultsCard inputs={inputs} result={result} /> : <ErrorCard />}
       interpretation={
@@ -163,8 +166,7 @@ function InputsCard({ inputs }: { inputs: Inputs }) {
       <div className="grid grid-cols-2 gap-4">
         <Field name="entry_price" label="Entry price ($)" value={inputs.entry_price} step="any" min="0.01" />
         <Field name="leverage" label="Leverage" value={inputs.leverage} step="any" min="1" max="125" hint="e.g. 10 for 10×" />
-        <Field name="collateral" label="Collateral (USD)" value={inputs.collateral} step="any" min="0.01" />
-        <Field name="position_size" label="Position size (USD)" value={inputs.position_size} step="any" min="0.01" hint="collateral × leverage" />
+        <Field name="collateral" label="Collateral (USD)" value={inputs.collateral} step="any" min="0.01" hint="Your margin, before leverage" />
         <Select
           name="direction"
           label="Direction"
@@ -184,10 +186,10 @@ function InputsCard({ inputs }: { inputs: Inputs }) {
         />
         <Field
           name="funding_accumulated"
-          label="Accumulated funding ($)"
+          label="Funding paid so far ($)"
           value={inputs.funding_accumulated}
           step="any"
-          hint="Negative if you have paid funding"
+          hint="Use a negative number if you received funding"
         />
       </div>
       <button type="submit" className="btn-primary w-full mt-5">
@@ -292,19 +294,22 @@ function ResultsCard({ inputs, result }: { inputs: Inputs; result: LiquidationRe
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <Stat label="Effective leverage" value={`${result.effective_leverage.toFixed(2)}×`} />
+        <Stat
+          label="Position size"
+          value={`$${positionSize(inputs).toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+        />
         <Stat label="Current margin ratio" value={`${(result.margin_ratio_current * 100).toFixed(2)}%`} />
         <Stat
           label="Max loss before liq"
           value={`$${result.max_loss_before_liq.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
         />
         <Stat
-          label="Safe price range (low)"
-          value={`$${result.safe_price_range.min.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+          label="Maintenance margin"
+          value={`$${(positionSize(inputs) * inputs.maintenance_margin_rate).toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
         />
         <Stat
-          label="Safe price range (high)"
-          value={`$${result.safe_price_range.max.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+          label="Safe while price is"
+          value={`${inputs.direction === 'long' ? 'above' : 'below'} $${result.liquidation_price.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
         />
         <Stat label="Compute time" value={`${result.ms.toFixed(0)} ms`} />
       </div>
@@ -326,8 +331,7 @@ function ErrorCard() {
     <div className="card border-chart-loss/30">
       <h2 className="text-lg font-semibold mb-2 text-chart-loss">Calculation failed</h2>
       <p className="text-sm text-slate-300">
-        Make sure all inputs are positive. Verify leverage = position_size / collateral within
-        rounding.
+        Make sure entry price, collateral, and leverage are all positive numbers.
       </p>
     </div>
   );
@@ -357,6 +361,43 @@ function Interpretation({ inputs, result }: { inputs: Inputs; result: Liquidatio
   );
 }
 
+const EXAMPLE_ENTRY = 50_000;
+const EXAMPLE_MMR = 0.005;
+const EXAMPLE_LEVERAGES = [2, 3, 5, 10, 20, 50, 100];
+
+function LeverageTable() {
+  const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+  const th = 'px-3 py-2 text-xs uppercase tracking-wide text-slate-400';
+  const td = 'px-3 py-2 text-right font-mono text-slate-100';
+  return (
+    <div className="overflow-x-auto rounded-md border border-ink-700/40 mb-4">
+      <table className="w-full text-sm">
+        <thead className="bg-ink-800/40">
+          <tr>
+            <th className={`text-left ${th}`}>Leverage</th>
+            <th className={`text-right ${th}`}>Move to liquidation</th>
+            <th className={`text-right ${th}`}>Long</th>
+            <th className={`text-right ${th}`}>Short</th>
+          </tr>
+        </thead>
+        <tbody>
+          {EXAMPLE_LEVERAGES.map((lev) => {
+            const move = 1 / lev - EXAMPLE_MMR;
+            return (
+              <tr key={lev} className="border-t border-ink-700/40">
+                <td className="px-3 py-2 text-slate-300">{lev}×</td>
+                <td className={td}>{(move * 100).toFixed(1)}%</td>
+                <td className={td}>{usd(EXAMPLE_ENTRY * (1 - move))}</td>
+                <td className={td}>{usd(EXAMPLE_ENTRY * (1 + move))}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Longform() {
   return (
     <div>
@@ -369,7 +410,7 @@ function Longform() {
         itself. You lose most or all of your collateral in the process.
       </p>
 
-      <h3>The math behind the price</h3>
+      <h3>How to calculate a crypto futures liquidation price</h3>
       <p>
         For an <strong>isolated-margin long</strong>:
       </p>
@@ -382,12 +423,26 @@ function Longform() {
       <pre className="bg-ink-800 border border-ink-700 rounded-md p-3 text-xs overflow-x-auto">
         <code>{`liquidation_price = entry × (1 + 1/leverage − maintenance_margin)`}</code>
       </pre>
+
+      <h3>Worked example: a 10× Bitcoin long</h3>
+      <p>You put up $1,000 at 10× leverage and go long Bitcoin at $50,000.</p>
+      <ol className="list-decimal list-inside space-y-1 text-sm mb-4">
+        <li>Position size: $1,000 × 10 = $10,000.</li>
+        <li>Maintenance margin at 0.5%: $10,000 × 0.005 = $50.</li>
+        <li>Loss you can absorb: $1,000 − $50 = $950, which is 9.5% of the position.</li>
+        <li>Liquidation price: $50,000 × (1 − 0.095) = $45,250.</li>
+      </ol>
       <p>
-        At 10× leverage with 0.5% maintenance margin, an isolated long is liquidated when the
-        price falls 9.5% from entry. At 20×, 4.5%. At 50×, 1.5%. At 100×, half a percent. The
-        relationship between leverage and survivable price movement is starkly nonlinear: doubling
-        leverage roughly halves your buffer.
+        The same trade as a short is liquidated 9.5% above entry, at $54,750. If you have also paid
+        $100 in funding, you can only absorb $850, and the long is liquidated sooner, at $45,750.
       </p>
+
+      <h3>Liquidation price by leverage</h3>
+      <p>
+        For a $50,000 entry with 0.5% maintenance margin and no funding. Doubling your leverage
+        cuts your room to move by more than half:
+      </p>
+      <LeverageTable />
 
       <h3>Why your real liquidation might differ</h3>
       <ul className="list-disc list-inside space-y-1 text-sm">
@@ -399,6 +454,11 @@ function Longform() {
           <strong>Tiered maintenance margin.</strong> Most exchanges raise the maintenance margin
           requirement as your position size grows. A position large enough to push you into a
           higher tier has a closer liquidation than the base-tier formula suggests.
+        </li>
+        <li>
+          <strong>Entry value or current value.</strong> This calculator charges maintenance margin
+          on the position&apos;s value at entry. Some exchanges use its value at the current mark
+          price, which shifts the result slightly: about $24 in the 10× example above.
         </li>
         <li>
           <strong>Cross vs isolated margin.</strong> In cross margin, the exchange uses your full

@@ -373,7 +373,7 @@ export const LiquidationPriceSchema = z
     funding_accumulated: z
       .number()
       .default(0)
-      .describe("Accumulated funding payments in USD (negative if paid out)"),
+      .describe("Accumulated funding payments in USD (positive if paid, negative if received)"),
   })
   .describe(
     "Liquidation price for a leveraged perp / margin position. Returns the liquidation price, distance from entry as a percentage, current margin ratio, and max loss before liquidation. Use before opening a leveraged position or to evaluate an existing one.",

@@ -9,22 +9,29 @@ export const faqs: (FaqItem & { plainAnswer: string })[] = [
       'Position sizing is the discipline of deciding how many shares (or contracts, or units) to buy on each trade so that a single bad outcome cannot blow up your account. The most common rule is "risk a fixed fraction of account on each trade" — typically 1-2% — and let the stop-loss distance dictate the share count. This calculator implements that rule.',
   },
   {
+    question: 'How do I calculate position size for crypto?',
+    plainAnswer:
+      'Divide the dollars you are willing to lose by the distance from entry to stop. With a $10,000 account, 1% risk ($100), entry at $60,000 and stop at $58,500, that is $100 / $1,500 = 0.0667 BTC, a $4,000 position. Leverage does not change that number; it only changes how much margin you post.',
+    answer:
+      'Divide the dollars you are willing to lose by the distance from entry to stop. With a $10,000 account, 1% risk ($100), entry at $60,000 and stop at $58,500, that is $100 ÷ $1,500 = 0.0667 BTC, a $4,000 position. Leverage does not change that number; it only changes how much margin you post.',
+  },
+  {
     question: 'How is the position size calculated?',
     plainAnswer:
-      'Risk per share = entry price minus stop-loss price (for a long). Total risk allowed = account size times risk-per-trade fraction. Shares = total risk allowed divided by risk per share. Position value = shares times entry price. The calculator does this rounding and sanity-checks the result against the account size.',
+      'Risk per unit = the distance between entry price and stop-loss price. Total risk allowed = account size times risk-per-trade fraction. Units = total risk allowed divided by risk per unit. Position value = units times entry price. The result keeps fractions, for coins and forex. If you can only trade whole shares, round down.',
     answer: (
       <>
-        Risk per share = <code>|entry − stop|</code>. Total risk allowed ={' '}
-        <code>account_size × risk_per_trade</code>. Shares ={' '}
-        <code>total_risk / risk_per_share</code>. Position value = <code>shares × entry</code>. The
-        calculator does this rounding and sanity-checks the result against the account size.
+        Risk per unit = <code>|entry − stop|</code>. Total risk allowed ={' '}
+        <code>account_size × risk_per_trade</code>. Units ={' '}
+        <code>total_risk / risk_per_unit</code>. Position value = <code>units × entry</code>. The
+        result keeps fractions, for coins and forex. If you can only trade whole shares, round down.
       </>
     ),
   },
   {
     question: 'What risk-per-trade percentage should I use?',
     plainAnswer:
-      'For most retail traders, 1-2% per trade is the standard rule. At 2%, you can survive a streak of 10 consecutive losses with only a 20% drawdown. At 5%, the same streak draws you down 40%. Anything above 5% per trade significantly increases your probability of catastrophic loss. Professional discretionary traders typically run 0.5-1.5%; systematic traders running many simultaneous bets often run 0.25-1% per bet.',
+      'For most retail traders, 1-2% per trade is the standard rule. At 2%, you can survive a streak of 10 consecutive losses with only a ~18% drawdown. At 5%, the same streak draws you down 40%. Anything above 5% per trade significantly increases your probability of catastrophic loss. Professional discretionary traders typically run 0.5-1.5%; systematic traders running many simultaneous bets often run 0.25-1% per bet.',
     answer:
       'For most retail traders, 1-2% per trade is the standard rule. At 2%, you can survive a streak of 10 consecutive losses with only a ~18% drawdown. At 5%, the same streak draws you down ~40%. Anything above 5% per trade significantly increases your probability of catastrophic loss. Professional discretionary traders typically run 0.5-1.5%; systematic traders running many simultaneous bets often run 0.25-1% per bet because the bets compound losses when they correlate.',
   },

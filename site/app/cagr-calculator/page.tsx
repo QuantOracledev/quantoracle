@@ -7,9 +7,9 @@ import { faqs } from './faqs';
 
 export const metadata = buildMetadata({
   path: '/cagr-calculator',
-  title: 'CAGR Calculator (Compound Annual Growth Rate, with Projections)',
+  title: 'CAGR Calculator: Compound Annual Growth Rate',
   description:
-    'Free CAGR calculator. Enter a starting value, ending value, and time period — get the compound annual growth rate, doubling time, and forward projections.',
+    'Enter a start value, end value and years to get the CAGR, doubling time and future value. Doubling your money in 10 years is 7.18% a year. Free, no signup.',
   keywords: [
     'cagr calculator',
     'compound annual growth rate',
@@ -309,9 +309,77 @@ function Interpretation({ result }: { result: CagrResult }) {
   );
 }
 
+// CAGR needed to multiply money by `multiple` over `years`.
+const requiredCagrPct = (multiple: number, years: number) =>
+  (Math.pow(multiple, 1 / years) - 1) * 100;
+
+const TARGET_MULTIPLES = [2, 3, 5];
+const TARGET_YEARS = [3, 5, 7, 10, 15, 20];
+
+function RequiredCagrTable() {
+  return (
+    <div className="overflow-x-auto rounded-md border border-ink-700/40 mb-4">
+      <table className="w-full text-sm">
+        <thead className="bg-ink-800/40">
+          <tr>
+            <th className="text-left px-3 py-2 text-xs uppercase tracking-wide text-slate-400">
+              Time
+            </th>
+            {TARGET_MULTIPLES.map((m) => (
+              <th
+                key={m}
+                className="text-right px-3 py-2 text-xs uppercase tracking-wide text-slate-400"
+              >
+                {m === 2 ? 'Double (2×)' : m === 3 ? 'Triple (3×)' : `${m}×`}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {TARGET_YEARS.map((y) => (
+            <tr key={y} className="border-t border-ink-700/40">
+              <td className="px-3 py-2 text-slate-300">{y} years</td>
+              {TARGET_MULTIPLES.map((m) => (
+                <td key={m} className="px-3 py-2 text-right font-mono text-slate-100">
+                  {requiredCagrPct(m, y).toFixed(2)}%
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Longform() {
   return (
     <div>
+      <h2>How to calculate CAGR: worked example</h2>
+      <p>Say $10,000 grew to $20,000 over 10 years.</p>
+      <ol className="list-decimal list-inside space-y-1 text-sm mb-4">
+        <li>Divide the end value by the start value: 20,000 ÷ 10,000 = 2.</li>
+        <li>
+          Raise that to 1 ÷ years: 2<sup>0.1</sup> = 1.0718.
+        </li>
+        <li>Subtract 1: 0.0718, or 7.18% a year.</li>
+      </ol>
+      <p>
+        The total return was 100%, but the yearly rate is 7.18%, not 10%, because each year&apos;s
+        growth builds on the last.{' '}
+        <Link href="/cagr-calculator?start_value=10000&end_value=20000&years=10" rel="nofollow">
+          Load this example
+        </Link>
+        .
+      </p>
+
+      <h3>What CAGR do you need to double your money?</h3>
+      <p>
+        To double in 10 years you need a 7.18% CAGR. To double in 5 years you need 14.87%. This
+        table shows the yearly rate for other targets:
+      </p>
+      <RequiredCagrTable />
+
       <h2>Why CAGR matters</h2>
       <p>
         When someone tells you a portfolio &quot;averaged 12% returns over 20 years,&quot; they
@@ -346,9 +414,10 @@ function Longform() {
       <h3>Doubling time and the Rule of 72</h3>
       <p>
         At a constant CAGR, the time to double the investment is <code>ln(2) / ln(1 + CAGR)</code>.
-        The famous Rule of 72 approximates this as <code>72 / CAGR_percent</code> — accurate to
-        within a few percent for CAGRs between 4% and 25%. So 7.2 years to double at 10%, 4.8 years
-        at 15%, 3 years at 24%. The calculator returns the exact value.
+        The famous Rule of 72 approximates this as <code>72 / CAGR_percent</code> — within about 2%
+        of the exact answer for CAGRs between 4% and 12%. It gives 7.2 years at 10% (exact: 7.27).
+        At higher rates it runs low: 3 years at 24%, when the exact figure is 3.22. The calculator
+        returns the exact value.
       </p>
 
       <h3>Limitations honest people acknowledge</h3>
