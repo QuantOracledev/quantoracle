@@ -2243,7 +2243,8 @@ class T33In(BaseModel):
     maintenance_margin_rate: float = Field(
         0.005, description="Maintenance margin rate (e.g. 0.005 = 0.5%)")
     funding_accumulated: float = Field(
-        0, description="Accumulated funding payments (negative = paid)")
+        0,
+        description="Accumulated funding payments in USD (positive = paid, which moves liquidation closer; negative = received)")
 
 @app.post("/v1/crypto/liquidation-price", tags=["Crypto"], dependencies=auth)
 async def t33(req: T33In):

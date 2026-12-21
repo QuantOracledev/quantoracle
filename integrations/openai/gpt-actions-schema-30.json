@@ -1453,7 +1453,7 @@
                   },
                   "funding_accumulated": {
                     "type": "number",
-                    "description": "Accumulated funding payments (negative = paid)",
+                    "description": "Accumulated funding payments in USD (positive = paid, which moves liquidation closer; negative = received)",
                     "default": 0
                   }
                 },
