@@ -740,6 +740,42 @@ check(
     citation="Dollar risk = account_size * risk_pct = 100000 * 0.02 = $2,000",
 )
 
+# `shares` rounds down, so a normal BTC trade is 0 shares. `units` carries the exact size.
+_BTC_TRADE = {"account_size": 10000, "risk_per_trade": 0.01, "entry_price": 60000, "stop_loss": 58500}
+check(
+    name="Position size units: 1% of $10k, BTC 60000/58500 → 0.0667 BTC",
+    endpoint="/v1/risk/position-size",
+    category="Risk",
+    payload=_BTC_TRADE,
+    field_path="units",
+    expected=1 / 15,
+    tol=1e-8,
+    citation="units = dollar risk / |entry-stop| = 100/1500 = 1/15 BTC",
+)
+
+check(
+    name="Position size shares still rounds down (BTC trade → 0 whole shares)",
+    endpoint="/v1/risk/position-size",
+    category="Risk",
+    payload=_BTC_TRADE,
+    field_path="shares",
+    expected=0,
+    tol=0,
+    citation="floor(100/1500) = 0. `shares` keeps its whole-share meaning for existing callers",
+)
+
+check(
+    name="Trade evaluate units: short ETH 3000/3090, 1% of $10k → 1.1111 ETH",
+    endpoint="/v1/trade/evaluate",
+    category="Composite",
+    payload={"account_size": 10000, "risk_per_trade": 0.01, "entry_price": 3000, "stop_loss": 3090,
+             "take_profit": 2820, "prices": [3000 + 10 * (i % 3) for i in range(20)]},
+    field_path="position.units",
+    expected=10 / 9,
+    tol=1e-8,
+    citation="units = dollar risk / |entry-stop| = 100/90 = 10/9 ETH",
+)
+
 # Drawdown: equity goes 100→120→90
 # Peak = 120, trough = 90 → max DD = (90-120)/120 = -25%
 check(
