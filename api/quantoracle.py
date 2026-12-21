@@ -1005,14 +1005,17 @@ class T9In(BaseModel):
 
 @app.post("/v1/risk/position-size", tags=["Risk"], dependencies=auth)
 async def t9(req: T9In):
-    """Fixed fractional position sizing with risk/reward targets."""
+    """Fixed fractional position sizing with risk/reward targets. `units` is the exact
+    size, including fractional coins or forex units, and loses `risk` dollars at the stop.
+    `shares`, `value`, `pct_account` and `max_loss` round down to whole shares."""
     t0 = time.perf_counter(); hit("risk/position-size")
     rps = abs(req.entry_price - req.stop_loss)
     if rps == 0:
         raise HTTPException(400, "Entry = stop")
     dr = req.account_size * req.risk_per_trade; sh = int(dr / rps)
     return {
-        "shares": sh, "value": r2(sh * req.entry_price), "risk": r2(dr),
+        "shares": sh, "units": round(dr / rps, 8),
+        "value": r2(sh * req.entry_price), "risk": r2(dr),
         "pct_account": r4(sh * req.entry_price / req.account_size),
         "risk_per_share": r4(rps), "max_loss": r2(sh * rps),
         "target_2r": r2(req.entry_price + (req.entry_price - req.stop_loss) * 2),
@@ -4134,7 +4137,9 @@ class TradeEvaluateIn(BaseModel):
 
 @app.post("/v1/trade/evaluate", tags=["Composite"], dependencies=auth)
 async def trade_evaluate(req: TradeEvaluateIn):
-    """Complete trade evaluation: sizing, risk/reward, Kelly, costs, regime, signals. Replaces 5 individual calls."""
+    """Complete trade evaluation: sizing, risk/reward, Kelly, costs, regime, signals. Replaces 5 individual calls.
+    `position.units` is the exact size, including fractional coins; the other position and cost
+    figures use whole shares, rounded down."""
     t0 = time.perf_counter(); hit("trade/evaluate")
     entry, stop, tp = req.entry_price, req.stop_loss, req.take_profit
     # Risk/reward
@@ -4144,7 +4149,8 @@ async def trade_evaluate(req: TradeEvaluateIn):
     direction = "LONG" if tp > entry else "SHORT"
     # Position sizing
     dollar_risk = req.account_size * req.risk_per_trade
-    shares = int(dollar_risk / risk_per_share) if risk_per_share > 0 else 0
+    units = dollar_risk / risk_per_share if risk_per_share > 0 else 0
+    shares = int(units)
     position_value = shares * entry
     pct_account = position_value / req.account_size if req.account_size > 0 else 0
     # Transaction cost estimate (matches t54 exactly)
@@ -4178,7 +4184,8 @@ async def trade_evaluate(req: TradeEvaluateIn):
     aligned = (direction == "LONG" and trend == "BULLISH") or (direction == "SHORT" and trend == "BEARISH")
     return {
         "direction": direction, "risk_reward": r4(rr_ratio),
-        "position": {"shares": shares, "value": r2(position_value), "pct_account": r4(pct_account),
+        "position": {"shares": shares, "units": round(units, 8),
+                      "value": r2(position_value), "pct_account": r4(pct_account),
                       "risk_per_share": r4(risk_per_share), "max_loss": r2(shares * risk_per_share),
                       "max_profit": r2(shares * reward_per_share)},
         "costs": {"round_trip": r2(total_cost), "pct_of_position": r4(cost_pct),
